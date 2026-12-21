@@ -18,28 +18,13 @@ static bool appendCsvHeaderIfNew(const char* path) {
         if (!f) return false;
         f.println(
             "UptimeMillis,Time,Latitude,Longitude,GPSAltitude,BaroAltitude,"
-            "Pressure,Temperature,Humidity,Dropped");
+            "Pressure,Temperature,Humidity,Dropped,BaroOk,GpsOk");
         f.close();
 
         return true;
     }
 
     return false;
-}
-
-static void printCardSize(const uint64_t cardSizeBytes) {
-    uint64_t cardSizeInBytes = cardSizeBytes * 512ULL; // SD cards use 512-byte sectors
-    Serial.print("\tCard size: ");
-    if (cardSizeBytes < (2ULL * 1024 * 1024)) {
-        Serial.print(cardSizeBytes / 1024);
-        Serial.println(" KB");
-    } else if (cardSizeBytes < (2ULL * 1024 * 1024 * 1024)) {
-        Serial.print(cardSizeBytes / (1024 * 1024));
-        Serial.println(" MB");
-    } else {
-        Serial.print(cardSizeBytes / (1024 * 1024 * 1024));
-        Serial.println(" GB");
-    }
 }
 
 void dataloggingInit() {
@@ -91,6 +76,10 @@ void dataloggingExecute(const GnssData& gnssData,
     logFile.print(sensingData.humidity, 2);
     logFile.print(',');
     logFile.print(DROPPED ? 'T' : 'F');
+    logFile.print(',');
+    logFile.print(sensingData.baroValid ? 'T' : 'F');
+    logFile.print(',');
+    logFile.print(gnssData.locationValid ? 'T' : 'F');
     logFile.println();
     logFile.close();
 }
