@@ -11,14 +11,17 @@ struct GnssData {
     double latitude;
     double longitude;
     double altitude;
+    bool locationValid;  // Recent fix. Position is 0,0 when false
+    bool altitudeValid;  // Recent fix. Altitude is 0 when false
 };
 
 struct SensingData {
     float humidity;
     float temperature;
-    float pressure;
+    float pressure;  // mbar
     float baroAltitude;
     float hdcTemperature;
+    bool baroValid;  // Barometer responded with a plausible reading
 };
 
 struct Geofence {

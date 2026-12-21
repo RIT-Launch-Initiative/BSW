@@ -1,5 +1,6 @@
 #include <Arduino.h>
 #include "datalogging.h"
+#include "drop_logic.h"
 #include "filesystem.h"
 #include "gnss.h"
 #include "sensing.h"
@@ -8,8 +9,11 @@
 #include "types.h"
 
 bool DEBUG = true;
-bool GLOBAL_ALTITUDE_DROP_ALLOWED = true; // Jonathan - Make this a config eventually
-int GLOBAL_ALTITUDE_DROP_THRESHOLD_METERS = 10000;
+
+static constexpr uint32_t LOOP_PERIOD_MS = 1000;
+
+// Jonathan - Make this a config eventually
+static DropConfig dropConfig{true, 10000, 3};
 
 static SensingData sensorData{0};
 static GnssData gnssData{0};
@@ -25,11 +29,6 @@ static Settings settings{0};
 #ifndef SERVO_CONTROL_PIN
 #define SERVO_CONTROL_PIN 9
 #endif
-
-static bool withinGlobalAltitudeDrop(int dropMeters) {
-    return GLOBAL_ALTITUDE_DROP_ALLOWED && dropMeters >= GLOBAL_ALTITUDE_DROP_THRESHOLD_METERS;
-}
-
 
 static void printSensingData() {
     Serial.print("MS5607 Altitude: ");
@@ -60,6 +59,9 @@ static void printGnssData() {
     Serial.print(", Alt: ");
     Serial.print(gnssData.altitude);
     Serial.println(" m");
+
+    if (!sensorData.baroValid) Serial.println("WARNING: No valid barometer reading");
+    if (!gnssData.locationValid) Serial.println("WARNING: No GPS fix");
 }
 
 void setup() {
@@ -74,6 +76,7 @@ void setup() {
 
     // loadSettings(settings);
 
+    pinMode(LED_BUILTIN, OUTPUT);
     pinMode(PULL_BRIDGE_OUTPUT_PIN, OUTPUT);
     digitalWrite(PULL_BRIDGE_OUTPUT_PIN, LOW);
     pinMode(PULL_BRIDGE_READ_PIN, INPUT_PULLUP);
@@ -114,52 +117,45 @@ static void handleDatalogging() {
 
 
 static void handleDrop() {
+    static DropConfirmer confirmer;
+    static bool dropped = false;
     static bool ledState = false;
-    digitalWrite(LED_BUILTIN, ledState ? HIGH : LOW);
-    ledState = !ledState;
-    servoOpen(SERVO_CONTROL_PIN);
-    Serial.println("Altitude within geofence range");
-    dataloggingSetDropped(true);
-}
 
-static void handleGeofencing() {
-    int withinGeofenceIndex = isWithinGeofence(gnssData.latitude, gnssData.longitude);
-
-    if (withinGeofenceIndex >= 0) {
-        if (DEBUG) {
-            Serial.print("Within geofence index: ");
-            Serial.println(withinGeofenceIndex);
+    if (!dropped) {
+        DropReason reason = evaluateDrop(gnssData, sensorData, getGeofences(),
+                                         getGeofenceCount(), dropConfig);
+        if (!confirmer.update(reason != DropReason::None, dropConfig.confirmSamples)) {
+            return;
         }
 
-        // Check if altitude is within the geofence's altitude range
-
-        // Jonathan - Fix before next launch because we don't know if sensors or GPS will fail LOL
-        if (isWithinGeofenceAltitude(withinGeofenceIndex,
-                                     sensorData.baroAltitude) ||
-            isWithinGeofenceAltitude(withinGeofenceIndex,
-                                     gnssData.altitude)) {
-            handleDrop();
-        } else {
-            digitalWrite(LED_BUILTIN, LOW);
-            Serial.println("Altitude outside geofence range");
-        }
+        dropped = true;
+        dataloggingSetDropped(true);
+        Serial.println(reason == DropReason::Geofence ? "DROP: inside geofence"
+                                                      : "DROP: global altitude reached");
     }
+
+    servoOpen(SERVO_CONTROL_PIN);
+    ledState = !ledState;
+    digitalWrite(LED_BUILTIN, ledState ? HIGH : LOW);
 }
 
+// Keep reading GPS while waiting so its serial buffer never overflows
+static void waitForNextLoop() {
+    static uint32_t lastLoop = 0;
+    while (millis() - lastLoop < LOOP_PERIOD_MS) {
+        gnssPoll();
+    }
+    lastLoop = millis();
+}
 
 void loop() {
     handleTelemetryGet();
+    handleDrop();
     handleDatalogging();
-    handleGeofencing();
-
-    if (withinGlobalAltitudeDrop(sensorData.baroAltitude) ||
-        withinGlobalAltitudeDrop(gnssData.altitude)) {
-            handleDrop();
-    }
 
     if (DEBUG) {
         printSensingData();
         printGnssData();
     }
-    delay(1000);
+    waitForNextLoop();
 }
