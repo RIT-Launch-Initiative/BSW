@@ -1,4 +1,4 @@
-#include "servo.h"
+#include "servo_control.h"
 
 #include <Arduino.h>
 #include <Servo.h>

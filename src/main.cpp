@@ -3,7 +3,7 @@
 #include "filesystem.h"
 #include "gnss.h"
 #include "sensing.h"
-#include "servo.h"
+#include "servo_control.h"
 #include "settings.h"
 #include "types.h"
 

@@ -13,7 +13,7 @@
     - [`gnss.cpp`](#gnsscpp)
     - [`sensing.cpp`](#sensingcpp)
     - [`datalogging.cpp`](#dataloggingcpp)
-    - [`servo.cpp`](#servocpp)
+    - [`servo_control.cpp`](#servo_controlcpp)
     - [`settings.cpp`](#settingscpp)
     - [`geofences_writer.py`](#geofences_writerpy)
   - [Drop Trigger Logic](#drop-trigger-logic)
@@ -144,7 +144,7 @@ The `DROPPED` flag is global and sticky. Once `dataloggingSetDropped(true)` is c
 
 ---
 
-### `servo.cpp`
+### `servo_control.cpp`
 
 ```cpp
 static constexpr int SERVO_OPEN = 40;  // degrees
