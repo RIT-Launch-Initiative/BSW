@@ -39,3 +39,6 @@ __pycache__/
 
 # PlatformIO
 .pio/
+.venv/
+.vscode/*
+!.vscode/extensions.json
